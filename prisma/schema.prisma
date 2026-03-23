@@ -1,0 +1,116 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  EXECUTIVE
+  FINANCE
+  MANAGER
+  STAFF
+}
+
+enum MarketCaseStatus {
+  DISCOVERED
+  QUALIFIED
+  INVITED
+  NEGOTIATING
+  POLICY_CONFIRMED
+  TEAM_BUILDING
+  HOSPITALITY_SCHEDULED
+  TRAINING_RUNNING
+  ACTIVATION
+  SCALING
+  STABLE
+  RISK
+  PAUSED
+  CLOSED
+}
+
+enum ApprovalStatus {
+  INITIATED
+  PENDING
+  APPROVED
+  REJECTED
+  RETURNED
+}
+
+enum WorkOrderStatus {
+  DRAFT
+  SUBMITTED
+  ASSIGNED
+  IN_PROGRESS
+  BLOCKED
+  WAITING_APPROVAL
+  DONE
+  CANCELED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  fullName     String?
+  role         UserRole @default(STAFF)
+  countryCode  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model MarketCase {
+  id           String           @id @default(uuid())
+  title        String
+  countryCode  String
+  status       MarketCaseStatus @default(DISCOVERED)
+  policy       Json?
+  budgetLimit  Decimal          @default(0.00)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  createdBy    String
+}
+
+model ApprovalInstance {
+  id           String         @id @default(uuid())
+  entityType   String
+  entityId     String
+  title        String
+  status       ApprovalStatus @default(INITIATED)
+  createdAt    DateTime       @default(now())
+  createdBy    String
+}
+
+model WorkOrder {
+  id           String          @id @default(uuid())
+  marketCaseId String
+  title        String
+  description  String?
+  status       WorkOrderStatus @default(DRAFT)
+  priority     Int             @default(3)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  createdBy    String
+}
+
+model GatedAction {
+  id              String   @id @default(uuid())
+  type            String
+  targetId        String
+  proposedChanges Json
+  status          String   @default("pending_approval")
+  approvalId      String?
+  createdAt       DateTime @default(now())
+  createdBy       String
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String
+  payload   Json?
+  userId    String
+  createdAt DateTime @default(now())
+}
