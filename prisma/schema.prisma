@@ -14,6 +14,10 @@ enum UserRole {
   FINANCE
   MANAGER
   STAFF
+  ZERO_LEADER      // 零号线负责人
+  MARKET_HEAD      // 市场部负责人
+  LOGISTICS_HEAD   // 后勤负责人
+  CS_HEAD          // 客服负责人
 }
 
 enum MarketCaseStatus {
@@ -52,6 +56,13 @@ enum WorkOrderStatus {
   CANCELED
 }
 
+enum SprintStatus {
+  PLANNING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
 model User {
   id           String   @id @default(uuid())
   email        String   @unique
@@ -60,6 +71,13 @@ model User {
   countryCode  String
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  // Relationships
+  marketCasesAsZeroLeader   MarketCase[] @relation("ZeroLeader")
+  marketCasesAsMarketHead   MarketCase[] @relation("MarketHead")
+  marketCasesAsLogisticsHead MarketCase[] @relation("LogisticsHead")
+  marketCasesAsCSHead       MarketCase[] @relation("CSHead")
+  assignedTasks             SprintTask[] @relation("Assignee")
 }
 
 model MarketCase {
@@ -72,6 +90,119 @@ model MarketCase {
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
   createdBy    String
+
+  // Core Leaders
+  zeroLeaderId     String?
+  zeroLeader       User?   @relation("ZeroLeader", fields: [zeroLeaderId], references: [id])
+  marketHeadId     String?
+  marketHead       User?   @relation("MarketHead", fields: [marketHeadId], references: [id])
+  logisticsHeadId  String?
+  logisticsHead    User?   @relation("LogisticsHead", fields: [logisticsHeadId], references: [id])
+  csHeadId         String?
+  csHead           User?   @relation("CSHead", fields: [csHeadId], references: [id])
+
+  // Sub-modules
+  sprints          TargetSprint[]
+  hospitality      HospitalityRequest[]
+  workOrders       WorkOrder[]
+}
+
+model TargetSprint {
+  id           String       @id @default(uuid())
+  marketCaseId String
+  marketCase   MarketCase   @relation(fields: [marketCaseId], references: [id])
+  title        String
+  description  String?
+  startDate    DateTime
+  endDate      DateTime
+  status       SprintStatus @default(PLANNING)
+  tasks        SprintTask[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model SprintTask {
+  id           String          @id @default(uuid())
+  sprintId     String
+  sprint       TargetSprint    @relation(fields: [sprintId], references: [id])
+  title        String
+  description  String?
+  assigneeId   String?
+  assignee     User?           @relation("Assignee", fields: [assigneeId], references: [id])
+  status       WorkOrderStatus @default(DRAFT)
+  dueDate      DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+}
+
+model HospitalityRequest {
+  id           String           @id @default(uuid())
+  marketCaseId String
+  marketCase   MarketCase       @relation(fields: [marketCaseId], references: [id])
+  title        String
+  status       ApprovalStatus   @default(INITIATED)
+  
+  // Specific Logistics
+  flights      Flight[]
+  accommodation Accommodation[]
+  transport    Transport[]
+  catering     Catering[]
+  training     Training[]
+  
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  createdBy    String
+}
+
+model Flight {
+  id           String             @id @default(uuid())
+  requestId    String
+  request      HospitalityRequest @relation(fields: [requestId], references: [id])
+  passengerName String
+  flightNumber String?
+  departure    DateTime?
+  arrival      DateTime?
+  cost         Decimal            @default(0.00)
+}
+
+model Accommodation {
+  id           String             @id @default(uuid())
+  requestId    String
+  request      HospitalityRequest @relation(fields: [requestId], references: [id])
+  hotelName    String
+  checkIn      DateTime?
+  checkOut     DateTime?
+  roomType     String?
+  cost         Decimal            @default(0.00)
+}
+
+model Transport {
+  id           String             @id @default(uuid())
+  requestId    String
+  request      HospitalityRequest @relation(fields: [requestId], references: [id])
+  type         String             // 接机, 日常交通, etc.
+  details      String?
+  cost         Decimal            @default(0.00)
+}
+
+model Catering {
+  id           String             @id @default(uuid())
+  requestId    String
+  request      HospitalityRequest @relation(fields: [requestId], references: [id])
+  description  String
+  date         DateTime?
+  cost         Decimal            @default(0.00)
+}
+
+model Training {
+  id           String             @id @default(uuid())
+  requestId    String
+  request      HospitalityRequest @relation(fields: [requestId], references: [id])
+  title        String
+  location     String?
+  startTime    DateTime?
+  endTime      DateTime?
+  trainerId    String?
 }
 
 model ApprovalInstance {
@@ -87,6 +218,7 @@ model ApprovalInstance {
 model WorkOrder {
   id           String          @id @default(uuid())
   marketCaseId String
+  marketCase   MarketCase      @relation(fields: [marketCaseId], references: [id])
   title        String
   description  String?
   status       WorkOrderStatus @default(DRAFT)
